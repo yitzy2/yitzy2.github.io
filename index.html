@@ -3,115 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bulk Tracker</title>
+<title>Stock Simulator</title>
 <style>
-body{margin:0;font-family:Arial,sans-serif;background:#1a1a2e;color:#fff;padding:20px}
-h1{color:#4ecca3;text-align:center;margin-top:0}
-.card{background:#16213e;border-radius:12px;padding:16px;margin-bottom:16px}
-input{padding:12px;font-size:16px;border-radius:8px;border:none;width:100%;box-sizing:border-box;margin-bottom:8px}
-button{padding:12px 16px;font-size:16px;border-radius:8px;border:none;background:#4ecca3;color:#111;font-weight:bold;margin:4px 0}
-.red{background:#ff6b6b}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a3a5e}
-.bar{background:#2a3a5e;border-radius:8px;height:18px;overflow:hidden;margin:6px 0 12px}
-.fill{background:#4ecca3;height:100%;width:0}
+body{margin:0;font-family:Arial,sans-serif;background:#0f172a;color:#fff;padding:16px}
+h1{color:#4ecca3;text-align:center;margin:0 0 4px}
+.sub{text-align:center;color:#94a3b8;margin-bottom:12px;font-size:14px}
+.card{background:#1e293b;border-radius:12px;padding:14px;margin-bottom:14px}
+.big{font-size:28px;font-weight:bold;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #334155}
+.sym{font-weight:bold}
+.up{color:#4ade80}
+.down{color:#f87171}
+button{padding:10px 14px;font-size:15px;border-radius:8px;border:none;font-weight:bold;margin-left:4px}
+.buy{background:#4ade80;color:#111}
+.sell{background:#f87171;color:#111}
+.reset{background:#334155;color:#fff;width:100%;margin:0}
+.small{color:#94a3b8;font-size:13px}
 </style>
 </head>
 <body>
-<h1>Bulk Tracker</h1>
+<h1>Stock Simulator</h1>
+<div class="sub">Fake money. Real practice.</div>
 
 <div class="card">
-<h3>My daily goals</h3>
-<input id="gcal" type="number" placeholder="Calories goal">
-<input id="gpro" type="number" placeholder="Protein goal (grams)">
-<button onclick="saveGoals()">Save goals</button>
+<div class="small" style="text-align:center">Total worth</div>
+<div class="big" id="worth"></div>
+<div style="text-align:center" id="profit"></div>
+<div class="small" style="text-align:center;margin-top:6px" id="cash"></div>
 </div>
 
 <div class="card">
-<h3>Today</h3>
-<div id="calText"></div>
-<div class="bar"><div class="fill" id="calBar"></div></div>
-<div id="proText"></div>
-<div class="bar"><div class="fill" id="proBar"></div></div>
-<div id="eaten"></div>
-<button class="red" onclick="resetDay()">Reset today</button>
+<div id="stocks"></div>
 </div>
 
-<div class="card">
-<h3>Add a new food</h3>
-<input id="fname" placeholder="Food name (example: Eggs x2)">
-<input id="fcal" type="number" placeholder="Calories">
-<input id="fpro" type="number" placeholder="Protein (grams)">
-<button onclick="addFood()">Save food</button>
-</div>
-
-<div class="card">
-<h3>My foods - tap + when you eat it</h3>
-<div id="foods"></div>
-</div>
+<button class="reset" onclick="resetGame()">Start over</button>
 
 <script>
-var foods = [], eaten = [], goals = {cal: 0, pro: 0};
-var today = new Date().toDateString();
+var START = 10000;
+var names = ["FALA", "ROCK", "BYTE", "GOLD", "SEFR", "ZAPP"];
+var s = null;
+
+function fresh() {
+  var p = {}, l = {}, o = {}, c = {};
+  names.forEach(function (n) {
+    p[n] = Math.round((20 + Math.random() * 180) * 100) / 100;
+    l[n] = p[n]; o[n] = 0; c[n] = 0;
+  });
+  return { cash: START, price: p, last: l, owned: o, cost: c };
+}
 
 function load() {
-  try {
-    foods = JSON.parse(localStorage.getItem("foods")) || [];
-    goals = JSON.parse(localStorage.getItem("goals")) || goals;
-    var d = JSON.parse(localStorage.getItem("day")) || {};
-    if (d.date === today) eaten = d.eaten || [];
-  } catch (e) {}
+  try { s = JSON.parse(localStorage.getItem("sim")); } catch (e) { s = null; }
+  if (!s || !s.price) s = fresh();
 }
 
 function save() {
-  try {
-    localStorage.setItem("foods", JSON.stringify(foods));
-    localStorage.setItem("goals", JSON.stringify(goals));
-    localStorage.setItem("day", JSON.stringify({date: today, eaten: eaten}));
-  } catch (e) {}
+  try { localStorage.setItem("sim", JSON.stringify(s)); } catch (e) {}
 }
 
-function saveGoals() {
-  goals.cal = Number(document.getElementById("gcal").value) || 0;
-  goals.pro = Number(document.getElementById("gpro").value) || 0;
+function tick() {
+  names.forEach(function (n) {
+    s.last[n] = s.price[n];
+    var move = 1 + (Math.random() - 0.5) * 0.06;
+    s.price[n] = Math.max(1, Math.round(s.price[n] * move * 100) / 100);
+  });
   save(); draw();
 }
 
-function addFood() {
-  var n = document.getElementById("fname").value.trim();
-  var c = Number(document.getElementById("fcal").value);
-  var p = Number(document.getElementById("fpro").value) || 0;
-  if (!n || !c) return;
-  foods.push({n: n, c: c, p: p});
-  document.getElementById("fname").value = "";
-  document.getElementById("fcal").value = "";
-  document.getElementById("fpro").value = "";
+function buy(n, q) {
+  var total = s.price[n] * q;
+  if (s.cash < total) return;
+  s.cash -= total;
+  s.owned[n] += q;
+  s.cost[n] += total;
   save(); draw();
 }
 
-function eat(i) { eaten.push(foods[i]); save(); draw(); }
-function delFood(i) { foods.splice(i, 1); save(); draw(); }
-function resetDay() { eaten = []; save(); draw(); }
+function sell(n, q) {
+  if (s.owned[n] < q) return;
+  var avg = s.cost[n] / s.owned[n];
+  s.cash += s.price[n] * q;
+  s.cost[n] -= avg * q;
+  s.owned[n] -= q;
+  save(); draw();
+}
+
+function resetGame() {
+  s = fresh(); save(); draw();
+}
 
 function draw() {
-  var c = 0, p = 0, e = "";
-  eaten.forEach(function (f) {
-    c += f.c; p += f.p;
-    e += '<div class="row"><span>' + f.n + '</span><span>' + f.c + ' cal</span></div>';
-  });
-  document.getElementById("calText").innerText = "Calories: " + c + (goals.cal ? " / " + goals.cal : "");
-  document.getElementById("proText").innerText = "Protein: " + p + "g" + (goals.pro ? " / " + goals.pro + "g" : "");
-  document.getElementById("calBar").style.width = (goals.cal ? Math.min(100, c / goals.cal * 100) : 0) + "%";
-  document.getElementById("proBar").style.width = (goals.pro ? Math.min(100, p / goals.pro * 100) : 0) + "%";
-  document.getElementById("eaten").innerHTML = e || "Nothing logged yet";
-
+  var worth = s.cash;
   var h = "";
-  foods.forEach(function (f, i) {
-    h += '<div class="row"><span>' + f.n + ' (' + f.c + ' cal, ' + f.p + 'g)</span><span><button onclick="eat(' + i + ')">+</button> <button class="red" onclick="delFood(' + i + ')">x</button></span></div>';
+  names.forEach(function (n) {
+    worth += s.owned[n] * s.price[n];
+    var up = s.price[n] >= s.last[n];
+    h += '<div class="row"><div><div class="sym">' + n + '</div>' +
+      '<div class="' + (up ? 'up' : 'down') + '">' + (up ? '▲ ' : '▼ ') + s.price[n].toFixed(2) + '</div>' +
+      '<div class="small">You own: ' + s.owned[n] + '</div></div>' +
+      '<div><button class="buy" onclick="buy(\'' + n + '\',1)">Buy 1</button>' +
+      '<button class="buy" onclick="buy(\'' + n + '\',10)">Buy 10</button><br><br>' +
+      '<button class="sell" onclick="sell(\'' + n + '\',1)">Sell 1</button>' +
+      '<button class="sell" onclick="sell(\'' + n + '\',10)">Sell 10</button></div></div>';
   });
-  document.getElementById("foods").innerHTML = h || "No foods saved yet";
+  document.getElementById("stocks").innerHTML = h;
+  document.getElementById("worth").innerText = "$" + worth.toFixed(2);
+  var pl = worth - START;
+  var el = document.getElementById("profit");
+  el.innerText = (pl >= 0 ? "+" : "") + pl.toFixed(2) + " since start";
+  el.className = pl >= 0 ? "up" : "down";
+  document.getElementById("cash").innerText = "Cash: $" + s.cash.toFixed(2);
 }
 
 load(); draw();
+setInterval(tick, 2000);
 </script>
 </body>
 </html>
