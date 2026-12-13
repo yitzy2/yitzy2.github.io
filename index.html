@@ -1,19 +1,117 @@
-<body style="background-color: #1a1a2e; color: white; font-family: Arial; text-align: center; padding: 40px;">
-  <h1 style="color: #4ecca3;">Price Calculator</h1>
-  <p>How much did the item cost you?</p>
-  <input id="cost" type="number" placeholder="Cost" style="padding: 12px; font-size: 18px; border-radius: 8px;">
-  <p>How much profit do you want, in percent?</p>
-  <input id="profit" type="number" placeholder="Profit %" style="padding: 12px; font-size: 18px; border-radius: 8px;">
-  <br><br>
-  <button onclick="calc()" style="padding: 12px 24px; font-size: 18px; border-radius: 8px;">Calculate</button>
-  <h2 id="result" style="color: #4ecca3;"></h2>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Tracker</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#1a1a2e;color:#fff;padding:20px}
+h1{color:#4ecca3;text-align:center;margin-top:0}
+.card{background:#16213e;border-radius:12px;padding:16px;margin-bottom:16px}
+input{padding:12px;font-size:16px;border-radius:8px;border:none;width:100%;box-sizing:border-box;margin-bottom:8px}
+button{padding:12px 16px;font-size:16px;border-radius:8px;border:none;background:#4ecca3;color:#111;font-weight:bold;margin:4px 0}
+.red{background:#ff6b6b}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a3a5e}
+.bar{background:#2a3a5e;border-radius:8px;height:18px;overflow:hidden;margin:6px 0 12px}
+.fill{background:#4ecca3;height:100%;width:0}
+</style>
+</head>
+<body>
+<h1>Bulk Tracker</h1>
 
-  <script>
-    function calc() {
-      var cost = Number(document.getElementById('cost').value);
-      var profit = Number(document.getElementById('profit').value);
-      var price = cost + cost * profit / 100;
-      document.getElementById('result').innerText = 'Sell it for: ' + price.toFixed(2);
-    }
-  </script>
+<div class="card">
+<h3>My daily goals</h3>
+<input id="gcal" type="number" placeholder="Calories goal">
+<input id="gpro" type="number" placeholder="Protein goal (grams)">
+<button onclick="saveGoals()">Save goals</button>
+</div>
+
+<div class="card">
+<h3>Today</h3>
+<div id="calText"></div>
+<div class="bar"><div class="fill" id="calBar"></div></div>
+<div id="proText"></div>
+<div class="bar"><div class="fill" id="proBar"></div></div>
+<div id="eaten"></div>
+<button class="red" onclick="resetDay()">Reset today</button>
+</div>
+
+<div class="card">
+<h3>Add a new food</h3>
+<input id="fname" placeholder="Food name (example: Eggs x2)">
+<input id="fcal" type="number" placeholder="Calories">
+<input id="fpro" type="number" placeholder="Protein (grams)">
+<button onclick="addFood()">Save food</button>
+</div>
+
+<div class="card">
+<h3>My foods - tap + when you eat it</h3>
+<div id="foods"></div>
+</div>
+
+<script>
+var foods = [], eaten = [], goals = {cal: 0, pro: 0};
+var today = new Date().toDateString();
+
+function load() {
+  try {
+    foods = JSON.parse(localStorage.getItem("foods")) || [];
+    goals = JSON.parse(localStorage.getItem("goals")) || goals;
+    var d = JSON.parse(localStorage.getItem("day")) || {};
+    if (d.date === today) eaten = d.eaten || [];
+  } catch (e) {}
+}
+
+function save() {
+  try {
+    localStorage.setItem("foods", JSON.stringify(foods));
+    localStorage.setItem("goals", JSON.stringify(goals));
+    localStorage.setItem("day", JSON.stringify({date: today, eaten: eaten}));
+  } catch (e) {}
+}
+
+function saveGoals() {
+  goals.cal = Number(document.getElementById("gcal").value) || 0;
+  goals.pro = Number(document.getElementById("gpro").value) || 0;
+  save(); draw();
+}
+
+function addFood() {
+  var n = document.getElementById("fname").value.trim();
+  var c = Number(document.getElementById("fcal").value);
+  var p = Number(document.getElementById("fpro").value) || 0;
+  if (!n || !c) return;
+  foods.push({n: n, c: c, p: p});
+  document.getElementById("fname").value = "";
+  document.getElementById("fcal").value = "";
+  document.getElementById("fpro").value = "";
+  save(); draw();
+}
+
+function eat(i) { eaten.push(foods[i]); save(); draw(); }
+function delFood(i) { foods.splice(i, 1); save(); draw(); }
+function resetDay() { eaten = []; save(); draw(); }
+
+function draw() {
+  var c = 0, p = 0, e = "";
+  eaten.forEach(function (f) {
+    c += f.c; p += f.p;
+    e += '<div class="row"><span>' + f.n + '</span><span>' + f.c + ' cal</span></div>';
+  });
+  document.getElementById("calText").innerText = "Calories: " + c + (goals.cal ? " / " + goals.cal : "");
+  document.getElementById("proText").innerText = "Protein: " + p + "g" + (goals.pro ? " / " + goals.pro + "g" : "");
+  document.getElementById("calBar").style.width = (goals.cal ? Math.min(100, c / goals.cal * 100) : 0) + "%";
+  document.getElementById("proBar").style.width = (goals.pro ? Math.min(100, p / goals.pro * 100) : 0) + "%";
+  document.getElementById("eaten").innerHTML = e || "Nothing logged yet";
+
+  var h = "";
+  foods.forEach(function (f, i) {
+    h += '<div class="row"><span>' + f.n + ' (' + f.c + ' cal, ' + f.p + 'g)</span><span><button onclick="eat(' + i + ')">+</button> <button class="red" onclick="delFood(' + i + ')">x</button></span></div>';
+  });
+  document.getElementById("foods").innerHTML = h || "No foods saved yet";
+}
+
+load(); draw();
+</script>
 </body>
+</html>
